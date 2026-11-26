@@ -23,8 +23,8 @@ sub escape ($) {
 
 sub open_tag_index ($$$) {
   my ($states, $base_path, $tag) = @_;
+  $tag = substr $tag, 0, 100 if 100 < length $tag;
   return $states->{tag_files}->{$tag} ||= do {
-    $tag = substr $tag, 0, 100 if 100 < length $tag;
     my $etag = escape $tag;
     my $path = $base_path->child ("indexes/tags/$etag.jsonl");
     $path->openw;
@@ -41,6 +41,7 @@ sub regenerate_computed_index ($$$$$$) {
       ("indexes/$site_type/$esite_name/all.jsonl");
   my $states_sets_path = $base_path->child ("states/mirrorsets.json");
   my $mirrorzip_files = {};
+  my $index_all_file;
   my $get_mirrorzip_file = sub ($) {
     my $mirror_set = $_[0];
     return Promise->resolve ($mirrorzip_files->{$mirror_set})
@@ -60,7 +61,7 @@ sub regenerate_computed_index ($$$$$$) {
   ])->then (sub {
     my $names = [grep { /^index-[0-9a-f]{2}\.jsonl$/ } @{$_[0]->[0]}];
     my $states_sets = json_bytes2perl $_[0]->[1];
-    my $index_all_file = $index_all_path->openw;
+    $index_all_file = $index_all_path->openw;
     return promised_for {
       my $path = $index_parent_path->child ($_[0]);
       my $file = Promised::File->new_from_path ($path);
@@ -221,13 +222,17 @@ sub regenerate_computed_index ($$$$$$) {
       });
     } $names;
   })->then (sub {
+    close $index_all_file if defined $index_all_file;
+    for (values %$mirrorzip_files) {
+      close $_ if defined $_;
+    }
     return promised_for {
       my $mirror_set = $_[0];
       my $mirror_index_path = $base_path->child
           ("mirror/$mirror_set/index/packref.json");
       my $file = Promised::File->new_from_path ($mirror_index_path);
       my $lock = AbortController->new;
-      return $file->lock_new_file (signal => $lock->signal)->then (sub {
+      return $file->lock_new_file (signal => $lock->signal, timeout => 60)->then (sub {
         return $file->read_byte_string;
       })->then (sub {
         my $json = length $_[0] ? json_bytes2perl $_[0] : {};
@@ -236,6 +241,9 @@ sub regenerate_computed_index ($$$$$$) {
         $json->{source}->{type} //= "files";
         $json->{source}->{files}->{"file:r:$site_type-$esite_name"}->{url} = "mirror-$site_type-$esite_name.jsonl";
         return $file->write_byte_string (perl2json_bytes_for_record $json);
+      })->finally (sub {
+        $lock->abort;
+        undef $lock;
       });
     } [keys %$mirrorzip_files];
   });
@@ -252,12 +260,18 @@ sub regenerate_computed () {
     return promised_for {
       return promised_for {
         my $data = shift;
+        warn sprintf "regenerate_computed_index: %s/%s\n",
+            $data->{site_type}, $data->{site_name};
         return regenerate_computed_index
             ($states, $base_path, $data->{site_type}, $data->{site_name},
              $data->{site_opts}, $touched_mirror_sets);
       } [values %{$_[0]}];
     } [values %$json];
   })->then (sub {
+    for my $tag (keys %{$states->{tag_files} or {}}) {
+      close $states->{tag_files}->{$tag};
+    }
+    delete $states->{tag_files};
     my $states_sets_path = $base_path->child ("states/mirrorsets.json");
     return Promised::File->new_from_path ($states_sets_path)->read_byte_string;
   })->then (sub {
