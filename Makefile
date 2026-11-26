@@ -16,6 +16,7 @@ ddsd-batch: batch
 
 batch:
 	mkdir -p local
+	docker pull $(DOCKER_IMAGE)main
 	docker run -v `pwd`/local:/local --user `id --user` $(DOCKER_IMAGE)main cp -R /app/data /local/ddsddata-data
 	mkdir -p local/ddsddata-data
 	git clone $$DDSDDATA_GIT -b master ddsddata
@@ -27,6 +28,10 @@ batch:
 	touch ddsddata/data/states/mirrorsets/nonfree_set.txt
 	touch ddsddata/data/states/mirrorsets/nonfree_large_set.txt
 	mkdir -p ddsddata/data/mirror/
+	docker pull $(DOCKER_IMAGE)`cat ddsddata/data/states/mirrorsets/free_set.txt`
+	docker pull $(DOCKER_IMAGE)`cat ddsddata/data/states/mirrorsets/free_large_set.txt`
+	docker pull $(DOCKER_IMAGE)`cat ddsddata/data/states/mirrorsets/nonfree_set.txt`
+	docker pull $(DOCKER_IMAGE)`cat ddsddata/data/states/mirrorsets/nonfree_large_set.txt`
 	#XXX
 	-docker run -v `pwd`/ddsddata:/ddsddata --user `id --user` $(DOCKER_IMAGE)`cat ddsddata/data/states/mirrorsets/free_set.txt` cp -R /app/data/mirror/`cat ddsddata/data/states/mirrorsets/free_set.txt` /ddsddata/data/mirror/
 	-docker run -v `pwd`/ddsddata:/ddsddata --user `id --user` $(DOCKER_IMAGE)`cat ddsddata/data/states/mirrorsets/free_large_set.txt` cp -R /app/data/mirror/`cat ddsddata/data/states/mirrorsets/free_large_set.txt` /ddsddata/data/mirror/
@@ -123,7 +128,7 @@ deploy-master:
 
 ## =head1 LICENSE
 ## 
-## Copyright 2024 Wakaba <wakaba@suikawiki.org>.
+## Copyright 2024-2026 Wakaba <wakaba@suikawiki.org>.
 ## 
 ## This library is free software; you can redistribute it and/or modify
 ## it under the same terms as Perl itself.
