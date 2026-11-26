@@ -605,7 +605,11 @@ sub main () {
   return Promise->resolve->then (sub {
     my $root_url = "https://raw.githubusercontent.com/wakaba/nemui/ddsdrun/ddsdrun/packref.json";
     if ($ENV{LIVE}) {
-      $root_url = "https://raw.githubusercontent.com/geocol/ddsd-data/master/indexing/packref.json";
+      if ($ENV{LIVE} eq 'jp') {
+        $root_url = "https://raw.githubusercontent.com/geocol/ddsd-data/master/indexing/packref-jp.json";
+      } else {
+        $root_url = "https://raw.githubusercontent.com/geocol/ddsd-data/master/indexing/packref.json";
+      }
     }
     return pull_remote_index ("root", $root_url);
   })->then (sub {
@@ -736,7 +740,7 @@ main->to_cv->recv;
 
 =head1 LICENSE
 
-Copyright 2024 Wakaba <wakaba@suikawiki.org>.
+Copyright 2024-2026 Wakaba <wakaba@suikawiki.org>.
 
 This library is free software; you can redistribute it and/or modify
 it under the same terms as Perl itself.
