@@ -575,7 +575,7 @@ sub process_remote_index ($$$$$$$) {
         ("snapshots/index.json");
     my $file = Promised::File->new_from_path ($snapshot_index_path);
     my $lock = AbortController->new;
-    return $file->lock_new_file (signal => $lock->signal)->then (sub {
+    return $file->lock_new_file (signal => $lock->signal, timeout => 60)->then (sub {
       return $file->read_byte_string;
     })->then (sub {
       my $json = length $_[0] ? json_bytes2perl $_[0] : {};
@@ -585,6 +585,9 @@ sub process_remote_index ($$$$$$$) {
       $json->{$site_type}->{$esite_name}->{esite_name} = $esite_name;
       $json->{$site_type}->{$esite_name}->{site_opts} = $opts;
       return $file->write_byte_string (perl2json_bytes_for_record $json);
+    })->finally (sub {
+      $lock->abort;
+      undef $lock;
     });
   });
 } # process_remote_index
