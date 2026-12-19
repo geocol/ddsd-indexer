@@ -65,7 +65,8 @@ DDSDRUN_BUILD_MAIN ?= build-main-dev
 build-main: $(DDSDRUN_BUILD_MAIN)
 
 build-main-live:
-	cd ddsddata && LIVE=1 ../local/ddsd/app/perl ../indexing.pl
+	cd ddsddata && PROMISED_COMMAND_DEBUG=1 WEBUA_DEBUG=1 LIVE=1 ../local/ddsd/app/perl ../indexing.pl
+	#cd ddsddata && LIVE=1 ../local/ddsd/app/perl ../indexing.pl
 	rm -fr ddsddata/data/local ddsddata/data/config ddsddata/data/indexes
 	mv ddsddata/data/mirror mirror
 	mv ddsddata/data/states states
