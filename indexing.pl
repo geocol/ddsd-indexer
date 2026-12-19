@@ -551,7 +551,10 @@ sub process_remote_index ($$$$$$$) {
                   $key,
                   "local/tmp/$key.mirrorzip.zip",
                   '--json',
-                ) : do { $states_sets->{fragmented} = 1; {json => undef} },
+                )->catch (sub {
+                  warn "indexing: mirrorzip export failed: |$_[0]|";
+                  return {json => undef};
+                }) : do { $states_sets->{fragmented} = 1; {json => undef} },
               ]);
             });
           })->then (sub {
